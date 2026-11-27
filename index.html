@@ -110,7 +110,7 @@
       line-height: 1.15;
     }
 
-    input {
+    input, select {
       width: 100%;
       padding: 14px;
       border-radius: 12px;
@@ -122,7 +122,7 @@
       margin-bottom: 14px;
       outline: none;
     }
-    input:focus { border-color: #ffaa00; }
+    input:focus, select:focus { border-color: #ffaa00; }
     button {
       width: 100%;
       padding: 14px;
@@ -141,6 +141,65 @@
       color: #94a3b8;
       cursor: not-allowed;
     }
+
+    /* Admin Panel Styles */
+    .admin-panel {
+      display: none;
+      margin-top: 20px;
+      padding: 16px;
+      background: rgba(255, 69, 0, 0.12);
+      border: 1px solid rgba(255, 170, 0, 0.55);
+      border-radius: 14px;
+      text-align: left;
+    }
+    .admin-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .admin-badge {
+      background: linear-gradient(90deg, #ff1e00, #ffaa00);
+      color: #111;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.5px;
+    }
+    .admin-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fde047;
+    }
+    .admin-label {
+      display: block;
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 5px;
+    }
+    .admin-panel input, .admin-panel select {
+      padding: 10px 12px;
+      font-size: 14px;
+      margin-bottom: 10px;
+      text-align: left;
+    }
+    .admin-row {
+      display: flex;
+      gap: 8px;
+    }
+    .btn-secondary {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: #334155;
+    }
+
     .status {
       margin-top: 18px;
       font-size: 14px;
@@ -165,8 +224,34 @@
       <div id="spinnerTrack" class="spinner-track"></div>
     </div>
 
-    <input type="text" id="username" placeholder="Enter your Minecraft Username" maxlength="16" />
+    <input type="text" id="username" placeholder="Enter your Minecraft Username" maxlength="16" oninput="checkAdminMode()" />
     <button id="claimBtn" onclick="claimChest()">OPEN DAILY CHEST</button>
+
+    <div id="adminPanel" class="admin-panel">
+      <div class="admin-header">
+        <span class="admin-title">OWNER CONTROL PANEL</span>
+        <span class="admin-badge">UNLIMITED ROLLS</span>
+      </div>
+
+      <label class="admin-label" for="forceItemSelect">Force Specific Item (or Random):</label>
+      <select id="forceItemSelect">
+        <option value="random">🎲 Random OP Item</option>
+        <option value="notch_apple">🍎 Enchanted Golden Apple</option>
+        <option value="totem">🗿 Totem of Undying</option>
+        <option value="netherite_ingot">🧱 Netherite Ingot</option>
+        <option value="elytra">🪽 Elytra Wings</option>
+        <option value="trident">🔱 Trident</option>
+        <option value="nether_star">⭐ Nether Star</option>
+        <option value="heavy_core">🪨 Heavy Core</option>
+        <option value="diamond_block">💎 Block of Diamond</option>
+      </select>
+
+      <label class="admin-label" for="targetUserInput">Send To / Reset Cooldown For Player (optional):</label>
+      <div class="admin-row">
+        <input type="text" id="targetUserInput" placeholder="yooden51" maxlength="16" style="margin-bottom:0;" />
+        <button type="button" class="btn-secondary" style="width:auto; white-space:nowrap;" onclick="resetPlayerCooldown()">Reset 24h</button>
+      </div>
+    </div>
 
     <div id="status" class="status"></div>
   </div>
@@ -189,18 +274,48 @@
     const spinnerWrapper = document.getElementById("spinnerWrapper");
     const spinnerTrack = document.getElementById("spinnerTrack");
     const usernameInput = document.getElementById("username");
+    const adminPanel = document.getElementById("adminPanel");
+    const forceItemSelect = document.getElementById("forceItemSelect");
+    const targetUserInput = document.getElementById("targetUserInput");
 
     let unlockTimestamp = 0;
     let countdownInterval = null;
 
+    function isOwnerTyped() {
+      return usernameInput.value.trim().toLowerCase() === "yooden51";
+    }
+
+    function checkAdminMode() {
+      if (isOwnerTyped()) {
+        adminPanel.style.display = "block";
+        if (countdownInterval) clearInterval(countdownInterval);
+        claimBtn.disabled = false;
+        claimBtn.textContent = "OPEN DAILY CHEST (ADMIN)";
+      } else {
+        adminPanel.style.display = "none";
+        if (!countdownInterval) {
+          claimBtn.textContent = "OPEN DAILY CHEST";
+        }
+      }
+    }
+
     function startCountdown(remainingMs, alreadyClaimed, wonText = "") {
+      if (isOwnerTyped()) return;
       unlockTimestamp = Date.now() + remainingMs;
       if (countdownInterval) clearInterval(countdownInterval);
 
       const render = () => {
+        if (isOwnerTyped()) {
+          clearInterval(countdownInterval);
+          countdownInterval = null;
+          claimBtn.disabled = false;
+          claimBtn.textContent = "OPEN DAILY CHEST (ADMIN)";
+          return;
+        }
         const left = unlockTimestamp - Date.now();
         if (left <= 0) {
           clearInterval(countdownInterval);
+          countdownInterval = null;
           claimBtn.disabled = false;
           claimBtn.textContent = "OPEN DAILY CHEST";
           spinnerWrapper.style.display = "none";
@@ -268,6 +383,35 @@
       setTimeout(onComplete, 4400);
     }
 
+    async function resetPlayerCooldown() {
+      const targetUser = targetUserInput.value.trim();
+      if (!targetUser) {
+        statusEl.innerHTML = `<span class="error">Enter a player's username in the box above to reset their 24h timer.</span>`;
+        return;
+      }
+
+      statusEl.textContent = `Resetting cooldown for ${targetUser}...`;
+      try {
+        const res = await fetch("/.netlify/functions/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: usernameInput.value.trim(),
+            action: "reset",
+            targetUser
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.resetSuccess) {
+          statusEl.innerHTML = `<span class="success">Reset 24-hour cooldown for <b>${data.targetUser}</b>! They can claim again now.</span>`;
+        } else {
+          statusEl.innerHTML = `<span class="error">${data.error || "Could not reset player cooldown."}</span>`;
+        }
+      } catch {
+        statusEl.innerHTML = `<span class="error">Network error while resetting cooldown.</span>`;
+      }
+    }
+
     async function claimChest() {
       const username = usernameInput.value.trim();
       if (!/^[a-zA-Z0-9_]{3,16}$/.test(username)) {
@@ -275,14 +419,23 @@
         return;
       }
 
+      const adminMode = isOwnerTyped();
       claimBtn.disabled = true;
-      statusEl.textContent = "Checking eligibility...";
+      statusEl.textContent = adminMode ? "Opening Admin OP Chest..." : "Checking eligibility...";
+
+      const payload = { username };
+      if (adminMode) {
+        payload.forceItemId = forceItemSelect.value;
+        if (targetUserInput.value.trim()) {
+          payload.targetUser = targetUserInput.value.trim();
+        }
+      }
 
       try {
         const res = await fetch("/.netlify/functions/claim", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username })
+          body: JSON.stringify(payload)
         });
 
         const data = await res.json();
@@ -295,8 +448,15 @@
         if (res.ok && data.allowed && data.wonItem) {
           statusEl.textContent = "Rolling your Daily OP Chest...";
           playRollAnimation(data.wonItem, () => {
-            const winBanner = `<span class="success">You won 1x <b style="color:${data.wonItem.color}">${data.wonItem.name}</b>! Sent to <b>${username}</b> in-game.</span>`;
-            startCountdown(data.remainingMs, false, winBanner);
+            const deliveredTo = data.recipient || username;
+            const winBanner = `<span class="success">You won 1x <b style="color:${data.wonItem.color}">${data.wonItem.name}</b>! Sent to <b>${deliveredTo}</b> in-game.</span>`;
+            if (data.isAdmin) {
+              statusEl.innerHTML = `${winBanner}<br><span style="color:#fde047; font-size:13px;">Admin bypass active — roll again anytime!</span>`;
+              claimBtn.disabled = false;
+              claimBtn.textContent = "ROLL AGAIN (ADMIN)";
+            } else {
+              startCountdown(data.remainingMs, false, winBanner);
+            }
           });
         } else {
           claimBtn.disabled = false;
