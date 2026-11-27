@@ -2,48 +2,24 @@ import { getStore } from "@netlify/blobs";
 
 const WEBHOOK_URL = "https://discord.com/api/webhooks/1575962867595747368/CNpxffa-Zkh_7HtlZGmnvvVMoQ9MMQqYhSYLTpOvfgyUbrx5_Do5zmKNAuXLjFjfEW4t";
 
-const SHOP_ITEMS = {
-  notch_apple: {
-    name: "Enchanted Golden Apple",
-    price: 5000,
-    item: "minecraft:enchanted_golden_apple"
-  },
-  totem: {
-    name: "Totem of Undying",
-    price: 4500,
-    item: "minecraft:totem_of_undying"
-  },
-  netherite_ingot: {
-    name: "Netherite Ingot",
-    price: 3500,
-    item: "minecraft:netherite_ingot"
-  },
-  elytra: {
-    name: "Elytra Wings",
-    price: 10000,
-    item: "minecraft:elytra"
-  },
-  trident: {
-    name: "Trident",
-    price: 3000,
-    item: "minecraft:trident"
-  },
-  nether_star: {
-    name: "Nether Star",
-    price: 8000,
-    item: "minecraft:nether_star"
-  },
-  heavy_core: {
-    name: "Heavy Core",
-    price: 9000,
-    item: "minecraft:heavy_core"
-  },
-  diamond_block: {
-    name: "Block of Diamond",
-    price: 1500,
-    item: "minecraft:diamond_block"
-  }
-};
+const SHOP_ITEMS = [
+  { id: "notch_apple", name: "Enchanted Golden Apple", price: 5000, item: "minecraft:enchanted_golden_apple" },
+  { id: "totem", name: "Totem of Undying", price: 8000, item: "minecraft:totem_of_undying" },
+  { id: "netherite_ingot", name: "Netherite Ingot", price: 4500, item: "minecraft:netherite_ingot" },
+  { id: "elytra", name: "Elytra Wings", price: 15000, item: "minecraft:elytra" },
+  { id: "trident", name: "Trident", price: 4000, item: "minecraft:trident" },
+  { id: "nether_star", name: "Nether Star", price: 12000, item: "minecraft:nether_star" },
+  { id: "heavy_core", name: "Heavy Core", price: 14000, item: "minecraft:heavy_core" },
+  { id: "diamond_block", name: "Block of Diamond", price: 1500, item: "minecraft:diamond_block" }
+];
+
+async function sendDiscordCommand(content) {
+  return fetch(WEBHOOK_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content })
+  });
+}
 
 export default async (req) => {
   if (req.method !== "POST") {
@@ -67,36 +43,42 @@ export default async (req) => {
     );
   }
 
-  const shopItem = SHOP_ITEMS[itemId];
-  if (!shopItem) {
+  const chosen = SHOP_ITEMS.find((i) => i.id === itemId);
+  if (!chosen) {
     return new Response(
-      JSON.stringify({ error: "Invalid shop item selected." }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
+      JSON.stringify({ error: "Selected shop item was not found." }),
+      { status: 404, headers: { "Content-Type": "application/json" } }
     );
   }
 
-  const minBalance = shopItem.price - 1;
-
-  // ConditionalCommands requires /0/ delay prefix and does NOT support PlaceholderAPI by default
-  // Using built-in placeholders or PlaceholderAPI via /papi parse if needed
-  const failCmd = `cc ${rawUser} unless -vault_eco_balance->${minBalance} do /0/ tellraw ${rawUser} {"text":"[WebShop] You need $${shopItem.price} coins to buy ${shopItem.name}!","color":"red"}`;
-  const buyCmd = `cc ${rawUser} if -vault_eco_balance->${minBalance} do /0/ eco take ${rawUser} ${shopItem.price} /0/ give ${rawUser} ${shopItem.item} 1 /0/ tellraw ${rawUser} {"text":"[WebShop] Purchased ${shopItem.name} for $${shopItem.price}!","color":"green"}`;
-
-  const res1 = await fetch(WEBHOOK_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content: failCmd })
+  const threshold = (chosen.price - 0.01).toFixed(2);
+  const errorMsg = JSON.stringify({
+    text: `[WebShop] You need $${chosen.price} coins to buy ${chosen.name}!`,
+    color: "red"
+  });
+  const successMsg = JSON.stringify({
+    text: `[WebShop] Purchased ${chosen.name} for $${chosen.price}!`,
+    color: "green"
   });
 
-  const res2 = await fetch(WEBHOOK_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content: buyCmd })
-  });
+  // Command 1: Warn if player has less than price (uses >price-0.01 to handle decimal balances)
+  const cmd1 = `cc ${rawUser} unless -vault_eco_balance->${threshold} do tellraw ${rawUser} ${errorMsg}`;
 
-  if (!res1.ok || !res2.ok) {
+  // Command 2: First command directly after do, /1/ tick delay before give & message
+  const cmd2 = `cc ${rawUser} if -vault_eco_balance->${threshold} do eco take ${rawUser} ${chosen.price} /1/ give ${rawUser} ${chosen.item} 1 /0/ tellraw ${rawUser} ${successMsg}`;
+
+  const res1 = await sendDiscordCommand(cmd1);
+  if (!res1.ok) {
     return new Response(
       JSON.stringify({ error: "Failed to contact server bridge. Try again shortly." }),
+      { status: 502, headers: { "Content-Type": "application/json" } }
+    );
+  }
+
+  const res2 = await sendDiscordCommand(cmd2);
+  if (!res2.ok) {
+    return new Response(
+      JSON.stringify({ error: "Failed to send purchase command. Try again shortly." }),
       { status: 502, headers: { "Content-Type": "application/json" } }
     );
   }
@@ -104,8 +86,8 @@ export default async (req) => {
   return new Response(
     JSON.stringify({
       ok: true,
-      itemName: shopItem.name,
-      price: shopItem.price
+      itemName: chosen.name,
+      price: chosen.price
     }),
     { status: 200, headers: { "Content-Type": "application/json" } }
   );
