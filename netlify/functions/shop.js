@@ -1,4 +1,4 @@
-const WEBHOOK_URL = "https://discord.com/api/webhooks/1575962867595747368/CNpxffa-Zkh_7HtlZGmnvvVMoQ9MMQqYhSYLTpOvfgyUbrx5_Do5zmKNAuXLjFjfEW4t";
+const WEBHOOK_URL = "https://discord.com";
 
 const SHOP_ITEMS = {
   diamond_block: { name: "Block of Diamond", price: 800 },
@@ -39,7 +39,7 @@ export default async (req) => {
     );
   }
 
-  const finalCommand = `execute as ${rawUser} run buy_${body.itemId}`;
+  const finalCommand = `webshop_${body.itemId} ${rawUser}`;
 
   const discordRes = await fetch(WEBHOOK_URL, {
     method: "POST",
