@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Daily OP Chest | Darksilo Server</title>
+  <title>Daily OP Chest & Web Shop | Darksilo Server</title>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     body {
@@ -20,40 +20,79 @@
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 215, 0, 0.3);
       border-radius: 20px;
-      padding: 32px 24px;
-      max-width: 460px;
+      padding: 28px 24px;
+      max-width: 520px;
       width: 100%;
       text-align: center;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
     }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 22px;
+      background: #0b1120;
+      padding: 6px;
+      border-radius: 14px;
+      border: 1px solid #334155;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: linear-gradient(90deg, #ff5100, #ffaa00);
+      color: #111;
+    }
     h1 {
-      margin: 0 0 8px;
-      font-size: 28px;
+      margin: 0 0 6px;
+      font-size: 26px;
       background: linear-gradient(90deg, #ff4d00, #ffaa00, #ffe600);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
     p.subtitle {
       color: #cbd5e1;
-      font-size: 14px;
-      margin: 0 0 22px;
+      font-size: 13px;
+      margin: 0 0 18px;
     }
+    input.main-user {
+      width: 100%;
+      padding: 13px;
+      border-radius: 12px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 16px;
+      text-align: center;
+      margin-bottom: 16px;
+      outline: none;
+    }
+    input.main-user:focus { border-color: #ffaa00; }
+
+    /* Chest Section */
     .chest-box {
-      font-size: 80px;
-      margin: 6px 0 18px;
+      font-size: 76px;
+      margin: 4px 0 16px;
       cursor: pointer;
       user-select: none;
       transition: transform 0.2s ease;
       display: inline-block;
     }
     .chest-box:hover { transform: scale(1.08); }
-
     .spinner-wrapper {
       display: none;
       position: relative;
       width: 100%;
-      height: 120px;
-      margin: 10px 0 20px;
+      height: 118px;
+      margin: 8px 0 18px;
       background: #0b1120;
       border: 2px solid #ffaa00;
       border-radius: 14px;
@@ -71,18 +110,6 @@
       z-index: 10;
       box-shadow: 0 0 10px #ffaa00;
     }
-    .spinner-pointer::before,
-    .spinner-pointer::after {
-      content: "";
-      position: absolute;
-      left: 50%;
-      transform: translateX(-50%);
-      border-left: 8px solid transparent;
-      border-right: 8px solid transparent;
-    }
-    .spinner-pointer::before { top: 0; border-top: 10px solid #ffaa00; }
-    .spinner-pointer::after { bottom: 0; border-bottom: 10px solid #ffaa00; }
-
     .spinner-track {
       display: flex;
       height: 100%;
@@ -91,7 +118,7 @@
     }
     .reel-item {
       flex: 0 0 110px;
-      height: 104px;
+      height: 102px;
       margin: 0 4px;
       background: #162033;
       border-radius: 10px;
@@ -102,28 +129,10 @@
       justify-content: center;
       padding: 6px;
     }
-    .reel-item .icon { font-size: 36px; margin-bottom: 4px; }
-    .reel-item .label {
-      font-size: 11px;
-      font-weight: 700;
-      color: #f8fafc;
-      line-height: 1.15;
-    }
+    .reel-item .icon { font-size: 34px; margin-bottom: 4px; }
+    .reel-item .label { font-size: 11px; font-weight: 700; color: #f8fafc; line-height: 1.15; }
 
-    input, select {
-      width: 100%;
-      padding: 14px;
-      border-radius: 12px;
-      border: 1px solid #475569;
-      background: #0f172a;
-      color: #fff;
-      font-size: 16px;
-      text-align: center;
-      margin-bottom: 14px;
-      outline: none;
-    }
-    input:focus, select:focus { border-color: #ffaa00; }
-    button {
+    button.primary-btn {
       width: 100%;
       padding: 14px;
       border: none;
@@ -133,127 +142,148 @@
       font-weight: 800;
       font-size: 16px;
       cursor: pointer;
-      transition: opacity 0.2s, transform 0.1s;
     }
-    button:hover:not(:disabled) { opacity: 0.92; transform: translateY(-1px); }
-    button:disabled {
+    button.primary-btn:disabled {
       background: #334155;
       color: #94a3b8;
       cursor: not-allowed;
     }
 
-    /* Admin Panel Styles */
+    /* Web Shop Grid */
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      text-align: center;
+    }
+    .shop-card {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .shop-card .s-icon { font-size: 34px; margin-bottom: 6px; }
+    .shop-card .s-name { font-size: 13px; font-weight: 700; color: #f8fafc; margin-bottom: 4px; }
+    .shop-card .s-price { font-size: 13px; font-weight: 800; color: #fbbf24; margin-bottom: 10px; }
+    .buy-btn {
+      padding: 8px 10px;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(90deg, #10b981, #34d399);
+      color: #06281e;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .buy-btn:disabled {
+      background: #334155;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    /* Admin Panel */
     .admin-panel {
       display: none;
       margin-top: 20px;
-      padding: 16px;
-      background: rgba(255, 69, 0, 0.12);
-      border: 1px solid rgba(255, 170, 0, 0.55);
+      padding: 14px;
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.5);
       border-radius: 14px;
       text-align: left;
     }
-    .admin-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 12px;
-    }
-    .admin-badge {
-      background: linear-gradient(90deg, #ff1e00, #ffaa00);
-      color: #111;
-      font-size: 11px;
-      font-weight: 900;
-      padding: 4px 10px;
-      border-radius: 999px;
+    .admin-panel h3 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      color: #fca5a5;
+      text-transform: uppercase;
       letter-spacing: 0.5px;
     }
-    .admin-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: #fde047;
-    }
-    .admin-label {
-      display: block;
+    .admin-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    .admin-panel select, .admin-panel input {
+      flex: 1;
+      padding: 8px;
       font-size: 12px;
-      color: #cbd5e1;
-      margin-bottom: 5px;
-    }
-    .admin-panel input, .admin-panel select {
-      padding: 10px 12px;
-      font-size: 14px;
-      margin-bottom: 10px;
-      text-align: left;
-    }
-    .admin-row {
-      display: flex;
-      gap: 8px;
-    }
-    .btn-secondary {
-      background: #1e293b;
-      color: #f8fafc;
+      border-radius: 8px;
       border: 1px solid #475569;
-      padding: 10px;
-      font-size: 13px;
-      font-weight: 700;
+      background: #0f172a;
+      color: #fff;
     }
-    .btn-secondary:hover:not(:disabled) {
-      background: #334155;
+    .admin-panel button {
+      padding: 8px 12px;
+      font-size: 12px;
+      border-radius: 8px;
+      border: none;
+      background: #ef4444;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
     }
 
-    .status {
-      margin-top: 18px;
-      font-size: 14px;
-      min-height: 22px;
-      line-height: 1.45;
-    }
+    .status { margin-top: 16px; font-size: 14px; min-height: 22px; line-height: 1.4; }
     .success { color: #4ade80; font-weight: 600; }
     .error { color: #f87171; }
-    .timer { color: #fbbf24; font-weight: 700; font-size: 16px; }
+    .timer { color: #fbbf24; font-weight: 700; }
   </style>
 </head>
 <body>
 
   <div class="card">
-    <h1>DAILY OP CHEST</h1>
-    <p class="subtitle">Make sure you are online on Darksilo before opening!</p>
-
-    <div id="chestIcon" class="chest-box" onclick="claimChest()">🎁</div>
-
-    <div id="spinnerWrapper" class="spinner-wrapper">
-      <div class="spinner-pointer"></div>
-      <div id="spinnerTrack" class="spinner-track"></div>
+    <div class="tabs">
+      <button id="tabChestBtn" class="tab-btn active" onclick="switchTab('chest')">🎁 Daily OP Chest</button>
+      <button id="tabShopBtn" class="tab-btn" onclick="switchTab('shop')">🪙 Economy Web Shop</button>
     </div>
 
-    <input type="text" id="username" placeholder="Enter your Minecraft Username" maxlength="16" oninput="checkAdminMode()" />
-    <button id="claimBtn" onclick="claimChest()">OPEN DAILY CHEST</button>
+    <input type="text" id="username" class="main-user" placeholder="Enter your Minecraft Username" maxlength="16" oninput="checkAdmin()" />
 
-    <div id="adminPanel" class="admin-panel">
-      <div class="admin-header">
-        <span class="admin-title">OWNER CONTROL PANEL</span>
-        <span class="admin-badge">UNLIMITED ROLLS</span>
+    <!-- TAB 1: DAILY OP CHEST -->
+    <div id="chestSection">
+      <h1>DAILY OP CHEST</h1>
+      <p class="subtitle">1 free random OP item every 24 hours while online!</p>
+
+      <div id="chestIcon" class="chest-box" onclick="claimChest()">🎁</div>
+
+      <div id="spinnerWrapper" class="spinner-wrapper">
+        <div class="spinner-pointer"></div>
+        <div id="spinnerTrack" class="spinner-track"></div>
       </div>
 
-      <label class="admin-label" for="forceItemSelect">Force Specific Item (or Random):</label>
-      <select id="forceItemSelect">
-        <option value="random">🎲 Random OP Item</option>
-        <option value="notch_apple">🍎 Enchanted Golden Apple</option>
-        <option value="totem">🗿 Totem of Undying</option>
-        <option value="netherite_ingot">🧱 Netherite Ingot</option>
-        <option value="elytra">🪽 Elytra Wings</option>
-        <option value="trident">🔱 Trident</option>
-        <option value="nether_star">⭐ Nether Star</option>
-        <option value="heavy_core">🪨 Heavy Core</option>
-        <option value="diamond_block">💎 Block of Diamond</option>
-      </select>
+      <button id="claimBtn" class="primary-btn" onclick="claimChest()">OPEN DAILY CHEST</button>
+    </div>
 
-      <label class="admin-label" for="targetUserInput">Send To / Reset Cooldown For Player (optional):</label>
-      <div class="admin-row">
-        <input type="text" id="targetUserInput" placeholder="yooden51" maxlength="16" style="margin-bottom:0;" />
-        <button type="button" class="btn-secondary" style="width:auto; white-space:nowrap;" onclick="resetPlayerCooldown()">Reset 24h</button>
-      </div>
+    <!-- TAB 2: ECONOMY WEB SHOP -->
+    <div id="shopSection" style="display:none;">
+      <h1>ECONOMY WEB SHOP</h1>
+      <p class="subtitle">Buy items directly using your in-game Vault coins!</p>
+      <div id="shopGrid" class="shop-grid"></div>
     </div>
 
     <div id="status" class="status"></div>
+
+    <!-- OWNER ADMIN PANEL (Unlocks when username is yooden51) -->
+    <div id="adminPanel" class="admin-panel">
+      <h3>Owner Panel (Infinite Rolls Active)</h3>
+      <div class="admin-row">
+        <select id="forceItem">
+          <option value="random">Force Item: Random</option>
+          <option value="notch_apple">Enchanted Golden Apple</option>
+          <option value="totem">Totem of Undying</option>
+          <option value="netherite_ingot">Netherite Ingot</option>
+          <option value="elytra">Elytra Wings</option>
+          <option value="trident">Trident</option>
+          <option value="nether_star">Nether Star</option>
+          <option value="heavy_core">Heavy Core</option>
+          <option value="diamond_block">Block of Diamond</option>
+        </select>
+        <input type="text" id="targetPlayer" placeholder="Target player (optional)" maxlength="16" />
+      </div>
+      <div class="admin-row" style="margin-bottom:0;">
+        <input type="text" id="resetUser" placeholder="Username to reset cooldown" maxlength="16" />
+        <button onclick="resetUserCooldown()">Reset 24h</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -268,54 +298,74 @@
       { id: "diamond_block", name: "Block of Diamond", icon: "💎", color: "#38bdf8" }
     ];
 
-    const claimBtn = document.getElementById("claimBtn");
+    const SHOP_CATALOG = [
+      { id: "notch_apple", name: "1x Enchanted Golden Apple", icon: "🍎", price: 5000 },
+      { id: "totem", name: "1x Totem of Undying", icon: "🗿", price: 4000 },
+      { id: "netherite_ingot", name: "1x Netherite Ingot", icon: "🧱", price: 3500 },
+      { id: "elytra", name: "1x Elytra Wings", icon: "🪽", price: 10000 },
+      { id: "trident", name: "1x Trident", icon: "🔱", price: 3000 },
+      { id: "nether_star", name: "1x Nether Star", icon: "⭐", price: 8000 },
+      { id: "diamond_block", name: "1x Block of Diamond", icon: "💎", price: 1500 },
+      { id: "xp_bottles", name: "32x Bottle o' Enchanting", icon: "🧪", price: 1000 }
+    ];
+
+    const usernameInput = document.getElementById("username");
     const statusEl = document.getElementById("status");
+    const claimBtn = document.getElementById("claimBtn");
     const chestIcon = document.getElementById("chestIcon");
     const spinnerWrapper = document.getElementById("spinnerWrapper");
     const spinnerTrack = document.getElementById("spinnerTrack");
-    const usernameInput = document.getElementById("username");
     const adminPanel = document.getElementById("adminPanel");
-    const forceItemSelect = document.getElementById("forceItemSelect");
-    const targetUserInput = document.getElementById("targetUserInput");
 
-    let unlockTimestamp = 0;
     let countdownInterval = null;
 
-    function isOwnerTyped() {
-      return usernameInput.value.trim().toLowerCase() === "yooden51";
-    }
-
-    function checkAdminMode() {
-      if (isOwnerTyped()) {
-        adminPanel.style.display = "block";
-        if (countdownInterval) clearInterval(countdownInterval);
-        claimBtn.disabled = false;
-        claimBtn.textContent = "OPEN DAILY CHEST (ADMIN)";
+    function switchTab(tab) {
+      statusEl.textContent = "";
+      if (tab === "chest") {
+        document.getElementById("chestSection").style.display = "block";
+        document.getElementById("shopSection").style.display = "none";
+        document.getElementById("tabChestBtn").classList.add("active");
+        document.getElementById("tabShopBtn").classList.remove("active");
       } else {
-        adminPanel.style.display = "none";
-        if (!countdownInterval) {
-          claimBtn.textContent = "OPEN DAILY CHEST";
-        }
+        document.getElementById("chestSection").style.display = "none";
+        document.getElementById("shopSection").style.display = "block";
+        document.getElementById("tabChestBtn").classList.remove("active");
+        document.getElementById("tabShopBtn").classList.add("active");
       }
     }
 
+    function renderShop() {
+      const grid = document.getElementById("shopGrid");
+      grid.innerHTML = "";
+      SHOP_CATALOG.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "shop-card";
+        div.innerHTML = `
+          <div>
+            <div class="s-icon">${item.icon}</div>
+            <div class="s-name">${item.name}</div>
+            <div class="s-price">$${item.price.toLocaleString()} Coins</div>
+          </div>
+          <button class="buy-btn" onclick="buyShopItem('${item.id}', this)">BUY NOW</button>
+        `;
+        grid.appendChild(div);
+      });
+    }
+    renderShop();
+
+    function checkAdmin() {
+      const val = usernameInput.value.trim().toLowerCase();
+      adminPanel.style.display = val === "yooden51" ? "block" : "none";
+    }
+
     function startCountdown(remainingMs, alreadyClaimed, wonText = "") {
-      if (isOwnerTyped()) return;
-      unlockTimestamp = Date.now() + remainingMs;
+      const unlockTime = Date.now() + remainingMs;
       if (countdownInterval) clearInterval(countdownInterval);
 
       const render = () => {
-        if (isOwnerTyped()) {
-          clearInterval(countdownInterval);
-          countdownInterval = null;
-          claimBtn.disabled = false;
-          claimBtn.textContent = "OPEN DAILY CHEST (ADMIN)";
-          return;
-        }
-        const left = unlockTimestamp - Date.now();
+        const left = unlockTime - Date.now();
         if (left <= 0) {
           clearInterval(countdownInterval);
-          countdownInterval = null;
           claimBtn.disabled = false;
           claimBtn.textContent = "OPEN DAILY CHEST";
           spinnerWrapper.style.display = "none";
@@ -324,23 +374,21 @@
           statusEl.textContent = "";
           return;
         }
-        const hrs = Math.floor(left / (1000 * 60 * 60));
-        const mins = Math.floor((left % (1000 * 60 * 60)) / (1000 * 60));
-        const secs = Math.floor((left % (1000 * 60)) / 1000);
+        const hrs = Math.floor(left / 3600000);
+        const mins = Math.floor((left % 3600000) / 60000);
+        const secs = Math.floor((left % 60000) / 1000);
 
         claimBtn.disabled = true;
         claimBtn.textContent = "ALREADY CLAIMED TODAY";
-
         if (alreadyClaimed) {
           spinnerWrapper.style.display = "none";
           chestIcon.style.display = "inline-block";
           chestIcon.textContent = "📭";
           statusEl.innerHTML = `You already got a chest today! Come back in <span class="timer">${hrs}h ${mins}m ${secs}s</span>.`;
         } else {
-          statusEl.innerHTML = `${wonText}<br>Come back in <span class="timer">${hrs}h ${mins}m ${secs}s</span> for your next roll!`;
+          statusEl.innerHTML = `${wonText}<br>Come back in <span class="timer">${hrs}h ${mins}m ${secs}s</span>.`;
         }
       };
-
       render();
       countdownInterval = setInterval(render, 1000);
     }
@@ -354,12 +402,8 @@
 
       const totalCards = 45;
       const winIndex = 36;
-
       for (let i = 0; i < totalCards; i++) {
-        const item = i === winIndex
-          ? wonItem
-          : POOL_ITEMS[Math.floor(Math.random() * POOL_ITEMS.length)];
-
+        const item = i === winIndex ? wonItem : POOL_ITEMS[Math.floor(Math.random() * POOL_ITEMS.length)];
         const card = document.createElement("div");
         card.className = "reel-item";
         card.style.borderBottomColor = item.color;
@@ -370,8 +414,8 @@
       const cardStep = 118;
       const containerCenter = spinnerWrapper.offsetWidth / 2;
       const winCardCenter = winIndex * cardStep + (cardStep / 2);
-      const randomJitter = Math.floor(Math.random() * 40) - 20;
-      const targetX = -(winCardCenter - containerCenter + randomJitter);
+      const jitter = Math.floor(Math.random() * 40) - 20;
+      const targetX = -(winCardCenter - containerCenter + jitter);
 
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -379,37 +423,7 @@
           spinnerTrack.style.transform = `translateX(${targetX}px)`;
         });
       });
-
       setTimeout(onComplete, 4400);
-    }
-
-    async function resetPlayerCooldown() {
-      const targetUser = targetUserInput.value.trim();
-      if (!targetUser) {
-        statusEl.innerHTML = `<span class="error">Enter a player's username in the box above to reset their 24h timer.</span>`;
-        return;
-      }
-
-      statusEl.textContent = `Resetting cooldown for ${targetUser}...`;
-      try {
-        const res = await fetch("/.netlify/functions/claim", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            username: usernameInput.value.trim(),
-            action: "reset",
-            targetUser
-          })
-        });
-        const data = await res.json();
-        if (res.ok && data.resetSuccess) {
-          statusEl.innerHTML = `<span class="success">Reset 24-hour cooldown for <b>${data.targetUser}</b>! They can claim again now.</span>`;
-        } else {
-          statusEl.innerHTML = `<span class="error">${data.error || "Could not reset player cooldown."}</span>`;
-        }
-      } catch {
-        statusEl.innerHTML = `<span class="error">Network error while resetting cooldown.</span>`;
-      }
     }
 
     async function claimChest() {
@@ -419,25 +433,19 @@
         return;
       }
 
-      const adminMode = isOwnerTyped();
-      claimBtn.disabled = true;
-      statusEl.textContent = adminMode ? "Opening Admin OP Chest..." : "Checking eligibility...";
+      const isOwner = username.toLowerCase() === "yooden51";
+      const forceItem = isOwner ? document.getElementById("forceItem").value : "random";
+      const targetPlayer = isOwner ? document.getElementById("targetPlayer").value.trim() : "";
 
-      const payload = { username };
-      if (adminMode) {
-        payload.forceItemId = forceItemSelect.value;
-        if (targetUserInput.value.trim()) {
-          payload.targetUser = targetUserInput.value.trim();
-        }
-      }
+      claimBtn.disabled = true;
+      statusEl.textContent = "Checking eligibility...";
 
       try {
         const res = await fetch("/.netlify/functions/claim", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({ username, forceItem, targetPlayer })
         });
-
         const data = await res.json();
 
         if (res.status === 429 && data.remainingMs) {
@@ -447,24 +455,75 @@
 
         if (res.ok && data.allowed && data.wonItem) {
           statusEl.textContent = "Rolling your Daily OP Chest...";
+          const recipient = data.deliveredTo || username;
           playRollAnimation(data.wonItem, () => {
-            const deliveredTo = data.recipient || username;
-            const winBanner = `<span class="success">You won 1x <b style="color:${data.wonItem.color}">${data.wonItem.name}</b>! Sent to <b>${deliveredTo}</b> in-game.</span>`;
-            if (data.isAdmin) {
-              statusEl.innerHTML = `${winBanner}<br><span style="color:#fde047; font-size:13px;">Admin bypass active — roll again anytime!</span>`;
+            const winBanner = `<span class="success">Won 1x <b style="color:${data.wonItem.color}">${data.wonItem.name}</b>! Sent to <b>${recipient}</b> in-game.</span>`;
+            if (data.infinite) {
+              statusEl.innerHTML = `${winBanner}<br><span class="timer">Owner Mode: Ready to roll again!</span>`;
               claimBtn.disabled = false;
-              claimBtn.textContent = "ROLL AGAIN (ADMIN)";
+              claimBtn.textContent = "ROLL AGAIN (OWNER)";
             } else {
               startCountdown(data.remainingMs, false, winBanner);
             }
           });
         } else {
           claimBtn.disabled = false;
-          statusEl.innerHTML = `<span class="error">${data.error || "Failed to send reward. Try again."}</span>`;
+          statusEl.innerHTML = `<span class="error">${data.error || "Failed to send reward."}</span>`;
         }
-      } catch (err) {
+      } catch {
         claimBtn.disabled = false;
-        statusEl.innerHTML = `<span class="error">Network error. Check your connection and try again.</span>`;
+        statusEl.innerHTML = `<span class="error">Network error. Try again.</span>`;
+      }
+    }
+
+    async function resetUserCooldown() {
+      const target = document.getElementById("resetUser").value.trim();
+      if (!target) return;
+      statusEl.textContent = `Resetting cooldown for ${target}...`;
+      try {
+        const res = await fetch("/.netlify/functions/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: "yooden51", action: "reset", resetTarget: target })
+        });
+        const data = await res.json();
+        statusEl.innerHTML = res.ok
+          ? `<span class="success">${data.message}</span>`
+          : `<span class="error">${data.error}</span>`;
+      } catch {
+        statusEl.innerHTML = `<span class="error">Failed to reset cooldown.</span>`;
+      }
+    }
+
+    async function buyShopItem(itemId, btn) {
+      const username = usernameInput.value.trim();
+      if (!/^[a-zA-Z0-9_]{3,16}$/.test(username)) {
+        statusEl.innerHTML = `<span class="error">Enter your Minecraft username at the top first!</span>`;
+        return;
+      }
+
+      btn.disabled = true;
+      const oldText = btn.textContent;
+      btn.textContent = "SENDING...";
+      statusEl.textContent = "Processing purchase on server...";
+
+      try {
+        const res = await fetch("/.netlify/functions/shop", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, itemId })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          statusEl.innerHTML = `<span class="success">Purchase request sent for <b>${username}</b>! Check your in-game chat and inventory.</span>`;
+        } else {
+          statusEl.innerHTML = `<span class="error">${data.error || "Purchase failed."}</span>`;
+        }
+      } catch {
+        statusEl.innerHTML = `<span class="error">Network error. Try again.</span>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
       }
     }
   </script>
