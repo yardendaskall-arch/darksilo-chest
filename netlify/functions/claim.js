@@ -1,9 +1,9 @@
 import { getStore } from "@netlify/blobs";
 
-const WEBHOOK_URL = "https://discord.com";
+const WEBHOOK_URL = "https://discord.com/api/webhooks/1575962867595747368/CNpxffa-Zkh_7HtlZGmnvvVMoQ9MMQqYhSYLTpOvfgyUbrx5_Do5zmKNAuXLjFjfEW4t";
 const COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const ADMIN_USER = "yooden51";
 
-// Each entry gives ONLY 1 single OP item
 const OP_REWARDS = [
   {
     id: "notch_apple",
@@ -84,6 +84,27 @@ export default async (req) => {
   }
 
   const rawUser = (body.username || "").trim();
+  const userKey = rawUser.toLowerCase();
+  const isAdmin = userKey === ADMIN_USER;
+  const store = getStore("daily-chest-claims");
+  const now = Date.now();
+
+  // Admin reset action for any player's cooldown
+  if (body.action === "reset" && isAdmin) {
+    const target = (body.targetUser || "").trim().toLowerCase();
+    if (!target) {
+      return new Response(
+        JSON.stringify({ error: "Enter a username to reset." }),
+        { status: 400, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    await store.delete(target);
+    return new Response(
+      JSON.stringify({ resetSuccess: true, targetUser: target }),
+      { status: 200, headers: { "Content-Type": "application/json" } }
+    );
+  }
+
   if (!/^[a-zA-Z0-9_]{3,16}$/.test(rawUser)) {
     return new Response(
       JSON.stringify({ error: "Please enter a valid Minecraft username (3–16 characters)." }),
@@ -91,28 +112,37 @@ export default async (req) => {
     );
   }
 
-  const userKey = rawUser.toLowerCase();
-  const store = getStore("daily-chest-claims");
-  const now = Date.now();
-
-  const lastClaimStr = await store.get(userKey);
-  if (lastClaimStr) {
-    const lastClaim = parseInt(lastClaimStr, 10);
-    const elapsed = now - lastClaim;
-    if (elapsed < COOLDOWN_MS) {
-      return new Response(
-        JSON.stringify({
-          allowed: false,
-          remainingMs: COOLDOWN_MS - elapsed
-        }),
-        { status: 429, headers: { "Content-Type": "application/json" } }
-      );
+  if (!isAdmin) {
+    const lastClaimStr = await store.get(userKey);
+    if (lastClaimStr) {
+      const lastClaim = parseInt(lastClaimStr, 10);
+      const elapsed = now - lastClaim;
+      if (elapsed < COOLDOWN_MS) {
+        return new Response(
+          JSON.stringify({
+            allowed: false,
+            remainingMs: COOLDOWN_MS - elapsed
+          }),
+          { status: 429, headers: { "Content-Type": "application/json" } }
+        );
+      }
     }
   }
 
-  // Pick 1 single random OP reward
-  const chosen = OP_REWARDS[Math.floor(Math.random() * OP_REWARDS.length)];
-  const finalCommand = chosen.command.replace("{user}", rawUser);
+  // Allow admin to force a specific reward or pick randomly
+  let chosen = null;
+  if (isAdmin && body.forceItemId && body.forceItemId !== "random") {
+    chosen = OP_REWARDS.find((r) => r.id === body.forceItemId) || null;
+  }
+  if (!chosen) {
+    chosen = OP_REWARDS[Math.floor(Math.random() * OP_REWARDS.length)];
+  }
+
+  const recipient = isAdmin && body.targetUser && /^[a-zA-Z0-9_]{3,16}$/.test(body.targetUser.trim())
+    ? body.targetUser.trim()
+    : rawUser;
+
+  const finalCommand = chosen.command.replace("{user}", recipient);
 
   const discordRes = await fetch(WEBHOOK_URL, {
     method: "POST",
@@ -127,12 +157,16 @@ export default async (req) => {
     );
   }
 
-  await store.set(userKey, now.toString());
+  if (!isAdmin) {
+    await store.set(userKey, now.toString());
+  }
 
   return new Response(
     JSON.stringify({
       allowed: true,
-      remainingMs: COOLDOWN_MS,
+      isAdmin,
+      recipient,
+      remainingMs: isAdmin ? 0 : COOLDOWN_MS,
       wonItem: {
         id: chosen.id,
         name: chosen.name,
