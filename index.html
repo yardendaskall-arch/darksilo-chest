@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily OP Chest | Darksilo Server</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1e1b4b, #090d16);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 215, 0, 0.3);
+      border-radius: 20px;
+      padding: 35px 28px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      background: linear-gradient(90deg, #ff4d00, #ffaa00, #ffe600);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    p.subtitle {
+      color: #cbd5e1;
+      font-size: 14px;
+      margin: 0 0 24px;
+    }
+    .chest-box {
+      font-size: 84px;
+      margin: 10px 0 20px;
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.2s ease;
+      display: inline-block;
+    }
+    .chest-box:hover { transform: scale(1.08); }
+    .shake { animation: shake 0.5s ease-in-out infinite; }
+    @keyframes shake {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-10deg); }
+      75% { transform: rotate(10deg); }
+    }
+    input {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 16px;
+      text-align: center;
+      margin-bottom: 14px;
+      outline: none;
+    }
+    input:focus { border-color: #ffaa00; }
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #ff5100, #ffaa00);
+      color: #111;
+      font-weight: 800;
+      font-size: 16px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    button:hover:not(:disabled) { opacity: 0.92; transform: translateY(-1px); }
+    button:disabled {
+      background: #334155;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+    .status {
+      margin-top: 18px;
+      font-size: 14px;
+      min-height: 20px;
+      line-height: 1.4;
+    }
+    .success { color: #4ade80; font-weight: 600; }
+    .error { color: #f87171; }
+    .timer { color: #fbbf24; font-weight: 700; font-size: 16px; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>DAILY OP CHEST</h1>
+    <p class="subtitle">Make sure you are online on Darksilo before opening!</p>
+
+    <div id="chestIcon" class="chest-box" onclick="claimChest()">🎁</div>
+
+    <input type="text" id="username" placeholder="Enter your Minecraft Username" maxlength="16" />
+    <button id="claimBtn" onclick="claimChest()">OPEN DAILY CHEST</button>
+
+    <div id="status" class="status"></div>
+  </div>
+
+  <script>
+    const claimBtn = document.getElementById("claimBtn");
+    const statusEl = document.getElementById("status");
+    const chestIcon = document.getElementById("chestIcon");
+    const usernameInput = document.getElementById("username");
+
+    let unlockTimestamp = 0;
+    let countdownInterval = null;
+
+    function startCountdown(remainingMs, alreadyClaimed) {
+      unlockTimestamp = Date.now() + remainingMs;
+      if (countdownInterval) clearInterval(countdownInterval);
+
+      const render = () => {
+        const left = unlockTimestamp - Date.now();
+        if (left <= 0) {
+          clearInterval(countdownInterval);
+          claimBtn.disabled = false;
+          claimBtn.textContent = "OPEN DAILY CHEST";
+          chestIcon.textContent = "🎁";
+          statusEl.textContent = "";
+          return;
+        }
+        const hrs = Math.floor(left / (1000 * 60 * 60));
+        const mins = Math.floor((left % (1000 * 60 * 60)) / (1000 * 60));
+        const secs = Math.floor((left % (1000 * 60)) / 1000);
+
+        claimBtn.disabled = true;
+        claimBtn.textContent = "ALREADY CLAIMED TODAY";
+        chestIcon.textContent = "📭";
+        const prefix = alreadyClaimed
+          ? "You already got a chest today! Come back in "
+          : "Chest opened! Come back in ";
+        statusEl.innerHTML = `${prefix}<span class="timer">${hrs}h ${mins}m ${secs}s</span> for your next OP item!`;
+      };
+
+      render();
+      countdownInterval = setInterval(render, 1000);
+    }
+
+    async function claimChest() {
+      const username = usernameInput.value.trim();
+      if (!/^[a-zA-Z0-9_]{3,16}$/.test(username)) {
+        statusEl.innerHTML = `<span class="error">Please enter a valid Minecraft username (3–16 characters).</span>`;
+        return;
+      }
+
+      claimBtn.disabled = true;
+      chestIcon.classList.add("shake");
+      statusEl.textContent = "Checking eligibility & unlocking chest...";
+
+      try {
+        const res = await fetch("/.netlify/functions/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username })
+        });
+
+        const data = await res.json();
+        chestIcon.classList.remove("shake");
+
+        if (res.status === 429 && data.remainingMs) {
+          startCountdown(data.remainingMs, true);
+          return;
+        }
+
+        if (res.ok && data.allowed) {
+          chestIcon.textContent = "✨";
+          statusEl.innerHTML = `<span class="success">Success! Sent a random OP chest to <b>${username}</b> in-game!</span>`;
+          setTimeout(() => startCountdown(data.remainingMs, false), 2500);
+        } else {
+          claimBtn.disabled = false;
+          statusEl.innerHTML = `<span class="error">${data.error || "Failed to send reward. Try again."}</span>`;
+        }
+      } catch (err) {
+        chestIcon.classList.remove("shake");
+        claimBtn.disabled = false;
+        statusEl.innerHTML = `<span class="error">Network error. Check your connection and try again.</span>`;
+      }
+    }
+  </script>
+</body>
+</html>
