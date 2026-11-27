@@ -2,80 +2,48 @@ import { getStore } from "@netlify/blobs";
 
 const WEBHOOK_URL = "https://discord.com/api/webhooks/1575962867595747368/CNpxffa-Zkh_7HtlZGmnvvVMoQ9MMQqYhSYLTpOvfgyUbrx5_Do5zmKNAuXLjFjfEW4t";
 
-const SHOP_ITEMS = [
-  {
-    id: "notch_apple",
+const SHOP_ITEMS = {
+  notch_apple: {
     name: "Enchanted Golden Apple",
-    icon: "🍎",
     price: 5000,
-    rarity: "LEGENDARY",
-    color: "#ffaa00",
     giveCmd: "give {user} minecraft:enchanted_golden_apple 1"
   },
-  {
-    id: "totem",
+  totem: {
     name: "Totem of Undying",
-    icon: "🗿",
-    price: 4500,
-    rarity: "LEGENDARY",
-    color: "#ffaa00",
+    price: 3500,
     giveCmd: "give {user} minecraft:totem_of_undying 1"
   },
-  {
-    id: "netherite_ingot",
+  netherite_ingot: {
     name: "Netherite Ingot",
-    icon: "🧱",
-    price: 3500,
-    rarity: "EPIC",
-    color: "#c084fc",
+    price: 4000,
     giveCmd: "give {user} minecraft:netherite_ingot 1"
   },
-  {
-    id: "elytra",
+  elytra: {
     name: "Elytra Wings",
-    icon: "🪽",
-    price: 12000,
-    rarity: "MYTHIC",
-    color: "#f43f5e",
+    price: 15000,
     giveCmd: "give {user} minecraft:elytra 1"
   },
-  {
-    id: "trident",
+  trident: {
     name: "Trident",
-    icon: "🔱",
-    price: 4000,
-    rarity: "EPIC",
-    color: "#c084fc",
+    price: 6000,
     giveCmd: "give {user} minecraft:trident 1"
   },
-  {
-    id: "nether_star",
+  nether_star: {
     name: "Nether Star",
-    icon: "⭐",
-    price: 8000,
-    rarity: "MYTHIC",
-    color: "#f43f5e",
+    price: 10000,
     giveCmd: "give {user} minecraft:nether_star 1"
   },
-  {
-    id: "heavy_core",
+  heavy_core: {
     name: "Heavy Core",
-    icon: "🪨",
-    price: 10000,
-    rarity: "MYTHIC",
-    color: "#f43f5e",
+    price: 12000,
     giveCmd: "give {user} minecraft:heavy_core 1"
   },
-  {
-    id: "diamond_block",
+  diamond_block: {
     name: "Block of Diamond",
-    icon: "💎",
     price: 1500,
-    rarity: "RARE",
-    color: "#38bdf8",
     giveCmd: "give {user} minecraft:diamond_block 1"
   }
-];
+};
 
 export default async (req) => {
   if (req.method !== "POST") {
@@ -92,12 +60,12 @@ export default async (req) => {
   const rawUser = (body.username || "").trim();
   if (!/^[a-zA-Z0-9_]{3,16}$/.test(rawUser)) {
     return new Response(
-      JSON.stringify({ error: "Please enter a valid Minecraft username (3–16 characters)." }),
+      JSON.stringify({ error: "Please enter a valid Minecraft username (3-16 characters)." }),
       { status: 400, headers: { "Content-Type": "application/json" } }
     );
   }
 
-  const item = SHOP_ITEMS.find((i) => i.id === body.itemId);
+  const item = SHOP_ITEMS[body.itemId];
   if (!item) {
     return new Response(
       JSON.stringify({ error: "Invalid shop item selected." }),
@@ -105,28 +73,35 @@ export default async (req) => {
     );
   }
 
+  // Short 3-second anti-spam lock per user
+  const store = getStore("web-shop-locks");
+  const lockKey = rawUser.toLowerCase();
+  const lastBuy = await store.get(lockKey);
+  if (lastBuy && Date.now() - parseInt(lastBuy, 10) < 3000) {
+    return new Response(
+      JSON.stringify({ error: "Please wait 3 seconds between purchases." }),
+      { status: 429, headers: { "Content-Type": "application/json" } }
+    );
+  }
+  await store.set(lockKey, Date.now().toString());
+
+  const minBalance = item.price - 1;
   const giveCommand = item.giveCmd.replace("{user}", rawUser);
-  const priceMinusOne = item.price - 1;
 
-  // ConditionalCommands grammar:
-  // /cc <player> if <condition> do <command>
-  // Supports only >, =, < (no >=), no spaces in condition, single command after do
-  const successCmd = `cc ${rawUser} if %vault_eco_balance%>${priceMinusOne} do eco take ${rawUser} ${item.price}`;
-  const deliverCmd = `cc ${rawUser} if %vault_eco_balance%>${priceMinusOne} do ${giveCommand}`;
-  const notifySuccess = `cc ${rawUser} if %vault_eco_balance%>${priceMinusOne} do tellraw ${rawUser} {"text":"[WebShop] Purchased ${item.name} for $${item.price}!","color":"green"}`;
-  const notifyFail = `cc ${rawUser} unless %vault_eco_balance%>${priceMinusOne} do tellraw ${rawUser} {"text":"[WebShop] You need $${item.price} coins to buy ${item.name}!","color":"red"}`;
-
-  // Order matters: check & notify fail first, notify success, give item, then deduct coins
-  const commands = [notifyFail, notifySuccess, deliverCmd, successCmd];
+  // ConditionalCommands uses -placeholder- (hyphens, NOT %) and comma-separated commands after do
+  const commands = [
+    `cc ${rawUser} unless -vault_eco_balance->${minBalance} do tellraw ${rawUser} {"text":"[WebShop] You need $${item.price} coins to buy ${item.name}!","color":"red"}`,
+    `cc ${rawUser} if -vault_eco_balance->${minBalance} do ${giveCommand},eco take ${rawUser} ${item.price},tellraw ${rawUser} {"text":"[WebShop] Purchased ${item.name} for $${item.price}!","color":"green"}`
+  ];
 
   for (const cmd of commands) {
-    const discordRes = await fetch(WEBHOOK_URL, {
+    const res = await fetch(WEBHOOK_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: cmd })
     });
 
-    if (!discordRes.ok) {
+    if (!res.ok) {
       return new Response(
         JSON.stringify({ error: "Failed to contact server bridge. Try again shortly." }),
         { status: 502, headers: { "Content-Type": "application/json" } }
