@@ -49,7 +49,7 @@ export default async (req) => {
 
   if (!discordRes.ok) {
     return new Response(
-      JSON.stringify({ error: "Failed to contact server bridge. Try again shortly." }),
+      JSON.stringify({ error: `Discord webhook error (${discordRes.status}). Check your Webhook URL.` }),
       { status: 502, headers: { "Content-Type": "application/json" } }
     );
   }
