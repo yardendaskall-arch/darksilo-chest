@@ -39,7 +39,7 @@ export default async (req) => {
     );
   }
 
-  const finalCommand = `webshop_${body.itemId} ${rawUser}`;
+  const finalCommand = `mycmd-runas player ${rawUser} /buy_${body.itemId}`;
 
   const discordRes = await fetch(WEBHOOK_URL, {
     method: "POST",
