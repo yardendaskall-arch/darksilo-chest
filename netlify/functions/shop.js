@@ -6,42 +6,42 @@ const SHOP_ITEMS = {
   notch_apple: {
     name: "Enchanted Golden Apple",
     price: 5000,
-    giveCmd: "give {user} minecraft:enchanted_golden_apple 1"
+    item: "minecraft:enchanted_golden_apple"
   },
   totem: {
     name: "Totem of Undying",
-    price: 3500,
-    giveCmd: "give {user} minecraft:totem_of_undying 1"
+    price: 4500,
+    item: "minecraft:totem_of_undying"
   },
   netherite_ingot: {
     name: "Netherite Ingot",
-    price: 4000,
-    giveCmd: "give {user} minecraft:netherite_ingot 1"
+    price: 3500,
+    item: "minecraft:netherite_ingot"
   },
   elytra: {
     name: "Elytra Wings",
-    price: 15000,
-    giveCmd: "give {user} minecraft:elytra 1"
+    price: 10000,
+    item: "minecraft:elytra"
   },
   trident: {
     name: "Trident",
-    price: 6000,
-    giveCmd: "give {user} minecraft:trident 1"
+    price: 3000,
+    item: "minecraft:trident"
   },
   nether_star: {
     name: "Nether Star",
-    price: 10000,
-    giveCmd: "give {user} minecraft:nether_star 1"
+    price: 8000,
+    item: "minecraft:nether_star"
   },
   heavy_core: {
     name: "Heavy Core",
-    price: 12000,
-    giveCmd: "give {user} minecraft:heavy_core 1"
+    price: 9000,
+    item: "minecraft:heavy_core"
   },
   diamond_block: {
     name: "Block of Diamond",
     price: 1500,
-    giveCmd: "give {user} minecraft:diamond_block 1"
+    item: "minecraft:diamond_block"
   }
 };
 
@@ -58,62 +58,54 @@ export default async (req) => {
   }
 
   const rawUser = (body.username || "").trim();
+  const itemId = (body.itemId || "").trim();
+
   if (!/^[a-zA-Z0-9_]{3,16}$/.test(rawUser)) {
     return new Response(
-      JSON.stringify({ error: "Please enter a valid Minecraft username (3-16 characters)." }),
+      JSON.stringify({ error: "Please enter a valid Minecraft username (3–16 characters)." }),
       { status: 400, headers: { "Content-Type": "application/json" } }
     );
   }
 
-  const item = SHOP_ITEMS[body.itemId];
-  if (!item) {
+  const shopItem = SHOP_ITEMS[itemId];
+  if (!shopItem) {
     return new Response(
       JSON.stringify({ error: "Invalid shop item selected." }),
       { status: 400, headers: { "Content-Type": "application/json" } }
     );
   }
 
-  // Short 3-second anti-spam lock per user
-  const store = getStore("web-shop-locks");
-  const lockKey = rawUser.toLowerCase();
-  const lastBuy = await store.get(lockKey);
-  if (lastBuy && Date.now() - parseInt(lastBuy, 10) < 3000) {
+  const minBalance = shopItem.price - 1;
+
+  // ConditionalCommands requires /0/ delay prefix and does NOT support PlaceholderAPI by default
+  // Using built-in placeholders or PlaceholderAPI via /papi parse if needed
+  const failCmd = `cc ${rawUser} unless -vault_eco_balance->${minBalance} do /0/ tellraw ${rawUser} {"text":"[WebShop] You need $${shopItem.price} coins to buy ${shopItem.name}!","color":"red"}`;
+  const buyCmd = `cc ${rawUser} if -vault_eco_balance->${minBalance} do /0/ eco take ${rawUser} ${shopItem.price} /0/ give ${rawUser} ${shopItem.item} 1 /0/ tellraw ${rawUser} {"text":"[WebShop] Purchased ${shopItem.name} for $${shopItem.price}!","color":"green"}`;
+
+  const res1 = await fetch(WEBHOOK_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content: failCmd })
+  });
+
+  const res2 = await fetch(WEBHOOK_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content: buyCmd })
+  });
+
+  if (!res1.ok || !res2.ok) {
     return new Response(
-      JSON.stringify({ error: "Please wait 3 seconds between purchases." }),
-      { status: 429, headers: { "Content-Type": "application/json" } }
+      JSON.stringify({ error: "Failed to contact server bridge. Try again shortly." }),
+      { status: 502, headers: { "Content-Type": "application/json" } }
     );
-  }
-  await store.set(lockKey, Date.now().toString());
-
-  const minBalance = item.price - 1;
-  const giveCommand = item.giveCmd.replace("{user}", rawUser);
-
-  // ConditionalCommands uses -placeholder- (hyphens, NOT %) and comma-separated commands after do
-  const commands = [
-    `cc ${rawUser} unless -vault_eco_balance->${minBalance} do tellraw ${rawUser} {"text":"[WebShop] You need $${item.price} coins to buy ${item.name}!","color":"red"}`,
-    `cc ${rawUser} if -vault_eco_balance->${minBalance} do ${giveCommand},eco take ${rawUser} ${item.price},tellraw ${rawUser} {"text":"[WebShop] Purchased ${item.name} for $${item.price}!","color":"green"}`
-  ];
-
-  for (const cmd of commands) {
-    const res = await fetch(WEBHOOK_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: cmd })
-    });
-
-    if (!res.ok) {
-      return new Response(
-        JSON.stringify({ error: "Failed to contact server bridge. Try again shortly." }),
-        { status: 502, headers: { "Content-Type": "application/json" } }
-      );
-    }
   }
 
   return new Response(
     JSON.stringify({
       ok: true,
-      itemName: item.name,
-      price: item.price
+      itemName: shopItem.name,
+      price: shopItem.price
     }),
     { status: 200, headers: { "Content-Type": "application/json" } }
   );
