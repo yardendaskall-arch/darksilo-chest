@@ -20,8 +20,8 @@
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 215, 0, 0.3);
       border-radius: 20px;
-      padding: 35px 28px;
-      max-width: 420px;
+      padding: 32px 24px;
+      max-width: 460px;
       width: 100%;
       text-align: center;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
@@ -36,23 +36,80 @@
     p.subtitle {
       color: #cbd5e1;
       font-size: 14px;
-      margin: 0 0 24px;
+      margin: 0 0 22px;
     }
     .chest-box {
-      font-size: 84px;
-      margin: 10px 0 20px;
+      font-size: 80px;
+      margin: 6px 0 18px;
       cursor: pointer;
       user-select: none;
       transition: transform 0.2s ease;
       display: inline-block;
     }
     .chest-box:hover { transform: scale(1.08); }
-    .shake { animation: shake 0.5s ease-in-out infinite; }
-    @keyframes shake {
-      0%, 100% { transform: rotate(0deg); }
-      25% { transform: rotate(-10deg); }
-      75% { transform: rotate(10deg); }
+
+    .spinner-wrapper {
+      display: none;
+      position: relative;
+      width: 100%;
+      height: 120px;
+      margin: 10px 0 20px;
+      background: #0b1120;
+      border: 2px solid #ffaa00;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.9);
     }
+    .spinner-pointer {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 3px;
+      background: #ffaa00;
+      transform: translateX(-50%);
+      z-index: 10;
+      box-shadow: 0 0 10px #ffaa00;
+    }
+    .spinner-pointer::before,
+    .spinner-pointer::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+    }
+    .spinner-pointer::before { top: 0; border-top: 10px solid #ffaa00; }
+    .spinner-pointer::after { bottom: 0; border-bottom: 10px solid #ffaa00; }
+
+    .spinner-track {
+      display: flex;
+      height: 100%;
+      align-items: center;
+      will-change: transform;
+    }
+    .reel-item {
+      flex: 0 0 110px;
+      height: 104px;
+      margin: 0 4px;
+      background: #162033;
+      border-radius: 10px;
+      border-bottom: 4px solid #38bdf8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+    }
+    .reel-item .icon { font-size: 36px; margin-bottom: 4px; }
+    .reel-item .label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.15;
+    }
+
     input {
       width: 100%;
       padding: 14px;
@@ -87,8 +144,8 @@
     .status {
       margin-top: 18px;
       font-size: 14px;
-      min-height: 20px;
-      line-height: 1.4;
+      min-height: 22px;
+      line-height: 1.45;
     }
     .success { color: #4ade80; font-weight: 600; }
     .error { color: #f87171; }
@@ -103,6 +160,11 @@
 
     <div id="chestIcon" class="chest-box" onclick="claimChest()">🎁</div>
 
+    <div id="spinnerWrapper" class="spinner-wrapper">
+      <div class="spinner-pointer"></div>
+      <div id="spinnerTrack" class="spinner-track"></div>
+    </div>
+
     <input type="text" id="username" placeholder="Enter your Minecraft Username" maxlength="16" />
     <button id="claimBtn" onclick="claimChest()">OPEN DAILY CHEST</button>
 
@@ -110,15 +172,28 @@
   </div>
 
   <script>
+    const POOL_ITEMS = [
+      { id: "notch_apple", name: "Enchanted Golden Apple", icon: "🍎", color: "#ffaa00" },
+      { id: "totem", name: "Totem of Undying", icon: "🗿", color: "#ffaa00" },
+      { id: "netherite_ingot", name: "Netherite Ingot", icon: "🧱", color: "#c084fc" },
+      { id: "elytra", name: "Elytra Wings", icon: "🪽", color: "#f43f5e" },
+      { id: "trident", name: "Trident", icon: "🔱", color: "#c084fc" },
+      { id: "nether_star", name: "Nether Star", icon: "⭐", color: "#f43f5e" },
+      { id: "heavy_core", name: "Heavy Core", icon: "🪨", color: "#f43f5e" },
+      { id: "diamond_block", name: "Block of Diamond", icon: "💎", color: "#38bdf8" }
+    ];
+
     const claimBtn = document.getElementById("claimBtn");
     const statusEl = document.getElementById("status");
     const chestIcon = document.getElementById("chestIcon");
+    const spinnerWrapper = document.getElementById("spinnerWrapper");
+    const spinnerTrack = document.getElementById("spinnerTrack");
     const usernameInput = document.getElementById("username");
 
     let unlockTimestamp = 0;
     let countdownInterval = null;
 
-    function startCountdown(remainingMs, alreadyClaimed) {
+    function startCountdown(remainingMs, alreadyClaimed, wonText = "") {
       unlockTimestamp = Date.now() + remainingMs;
       if (countdownInterval) clearInterval(countdownInterval);
 
@@ -128,6 +203,8 @@
           clearInterval(countdownInterval);
           claimBtn.disabled = false;
           claimBtn.textContent = "OPEN DAILY CHEST";
+          spinnerWrapper.style.display = "none";
+          chestIcon.style.display = "inline-block";
           chestIcon.textContent = "🎁";
           statusEl.textContent = "";
           return;
@@ -138,15 +215,57 @@
 
         claimBtn.disabled = true;
         claimBtn.textContent = "ALREADY CLAIMED TODAY";
-        chestIcon.textContent = "📭";
-        const prefix = alreadyClaimed
-          ? "You already got a chest today! Come back in "
-          : "Chest opened! Come back in ";
-        statusEl.innerHTML = `${prefix}<span class="timer">${hrs}h ${mins}m ${secs}s</span> for your next OP item!`;
+
+        if (alreadyClaimed) {
+          spinnerWrapper.style.display = "none";
+          chestIcon.style.display = "inline-block";
+          chestIcon.textContent = "📭";
+          statusEl.innerHTML = `You already got a chest today! Come back in <span class="timer">${hrs}h ${mins}m ${secs}s</span>.`;
+        } else {
+          statusEl.innerHTML = `${wonText}<br>Come back in <span class="timer">${hrs}h ${mins}m ${secs}s</span> for your next roll!`;
+        }
       };
 
       render();
       countdownInterval = setInterval(render, 1000);
+    }
+
+    function playRollAnimation(wonItem, onComplete) {
+      chestIcon.style.display = "none";
+      spinnerWrapper.style.display = "block";
+      spinnerTrack.style.transition = "none";
+      spinnerTrack.style.transform = "translateX(0px)";
+      spinnerTrack.innerHTML = "";
+
+      const totalCards = 45;
+      const winIndex = 36;
+
+      for (let i = 0; i < totalCards; i++) {
+        const item = i === winIndex
+          ? wonItem
+          : POOL_ITEMS[Math.floor(Math.random() * POOL_ITEMS.length)];
+
+        const card = document.createElement("div");
+        card.className = "reel-item";
+        card.style.borderBottomColor = item.color;
+        card.innerHTML = `<div class="icon">${item.icon}</div><div class="label">${item.name}</div>`;
+        spinnerTrack.appendChild(card);
+      }
+
+      const cardStep = 118;
+      const containerCenter = spinnerWrapper.offsetWidth / 2;
+      const winCardCenter = winIndex * cardStep + (cardStep / 2);
+      const randomJitter = Math.floor(Math.random() * 40) - 20;
+      const targetX = -(winCardCenter - containerCenter + randomJitter);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          spinnerTrack.style.transition = "transform 4.2s cubic-bezier(0.12, 0.85, 0.22, 1)";
+          spinnerTrack.style.transform = `translateX(${targetX}px)`;
+        });
+      });
+
+      setTimeout(onComplete, 4400);
     }
 
     async function claimChest() {
@@ -157,8 +276,7 @@
       }
 
       claimBtn.disabled = true;
-      chestIcon.classList.add("shake");
-      statusEl.textContent = "Checking eligibility & unlocking chest...";
+      statusEl.textContent = "Checking eligibility...";
 
       try {
         const res = await fetch("/.netlify/functions/claim", {
@@ -168,23 +286,23 @@
         });
 
         const data = await res.json();
-        chestIcon.classList.remove("shake");
 
         if (res.status === 429 && data.remainingMs) {
           startCountdown(data.remainingMs, true);
           return;
         }
 
-        if (res.ok && data.allowed) {
-          chestIcon.textContent = "✨";
-          statusEl.innerHTML = `<span class="success">Success! Sent a random OP chest to <b>${username}</b> in-game!</span>`;
-          setTimeout(() => startCountdown(data.remainingMs, false), 2500);
+        if (res.ok && data.allowed && data.wonItem) {
+          statusEl.textContent = "Rolling your Daily OP Chest...";
+          playRollAnimation(data.wonItem, () => {
+            const winBanner = `<span class="success">You won 1x <b style="color:${data.wonItem.color}">${data.wonItem.name}</b>! Sent to <b>${username}</b> in-game.</span>`;
+            startCountdown(data.remainingMs, false, winBanner);
+          });
         } else {
           claimBtn.disabled = false;
           statusEl.innerHTML = `<span class="error">${data.error || "Failed to send reward. Try again."}</span>`;
         }
       } catch (err) {
-        chestIcon.classList.remove("shake");
         claimBtn.disabled = false;
         statusEl.innerHTML = `<span class="error">Network error. Check your connection and try again.</span>`;
       }
