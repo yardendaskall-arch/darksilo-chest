@@ -1,15 +1,74 @@
-const WEBHOOK_URL = "https://discord.com";
+import { getStore } from "@netlify/blobs";
 
-const SHOP_ITEMS = {
-  diamond_block: { name: "Block of Diamond", price: 800 },
-  netherite_ingot: { name: "Netherite Ingot", price: 2500 },
-  trident: { name: "Trident", price: 3000 },
-  totem: { name: "Totem of Undying", price: 4000 },
-  notch_apple: { name: "Enchanted Golden Apple", price: 5000 },
-  nether_star: { name: "Nether Star", price: 7500 },
-  heavy_core: { name: "Heavy Core", price: 8500 },
-  elytra: { name: "Elytra Wings", price: 10000 }
-};
+const WEBHOOK_URL = process.env.DISCORD_WEBHOOK_URL;
+const COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+const OP_REWARDS = [
+  {
+    id: "notch_apple",
+    name: "Enchanted Golden Apple",
+    icon: "🍎",
+    rarity: "LEGENDARY",
+    color: "#ffaa00",
+    command: "give {user} minecraft:enchanted_golden_apple 1"
+  },
+  {
+    id: "totem",
+    name: "Totem of Undying",
+    icon: "🗿",
+    rarity: "LEGENDARY",
+    color: "#ffaa00",
+    command: "give {user} minecraft:totem_of_undying 1"
+  },
+  {
+    id: "netherite_ingot",
+    name: "Netherite Ingot",
+    icon: "🧱",
+    rarity: "EPIC",
+    color: "#c084fc",
+    command: "give {user} minecraft:netherite_ingot 1"
+  },
+  {
+    id: "elytra",
+    name: "Elytra Wings",
+    icon: "🪽",
+    rarity: "MYTHIC",
+    color: "#f43f5e",
+    command: "give {user} minecraft:elytra 1"
+  },
+  {
+    id: "trident",
+    name: "Trident",
+    icon: "🔱",
+    rarity: "EPIC",
+    color: "#c084fc",
+    command: "give {user} minecraft:trident 1"
+  },
+  {
+    id: "nether_star",
+    name: "Nether Star",
+    icon: "⭐",
+    rarity: "MYTHIC",
+    color: "#f43f5e",
+    command: "give {user} minecraft:nether_star 1"
+  },
+  {
+    id: "heavy_core",
+    name: "Heavy Core",
+    icon: "🪨",
+    rarity: "MYTHIC",
+    color: "#f43f5e",
+    command: "give {user} minecraft:heavy_core 1"
+  },
+  {
+    id: "diamond_block",
+    name: "Block of Diamond",
+    icon: "💎",
+    rarity: "RARE",
+    color: "#38bdf8",
+    command: "give {user} minecraft:diamond_block 1"
+  }
+];
 
 export default async (req) => {
   if (req.method !== "POST") {
@@ -31,15 +90,51 @@ export default async (req) => {
     );
   }
 
-  const item = SHOP_ITEMS[body.itemId];
-  if (!item) {
-    return new Response(
-      JSON.stringify({ error: "Invalid shop item selected." }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
-    );
+  const isOwner = rawUser.toLowerCase() === "yooden51";
+  const store = getStore("daily-chest-claims");
+  const now = Date.now();
+
+  if (isOwner && body.resetUser) {
+    const targetReset = body.resetUser.trim().toLowerCase();
+    if (/^[a-z0-9_]{3,16}$/.test(targetReset)) {
+      await store.delete(targetReset);
+      return new Response(
+        JSON.stringify({ resetDone: true, target: body.resetUser.trim() }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
   }
 
-  const finalCommand = `mycmd-runas player ${rawUser} /buy_${body.itemId}`;
+  const userKey = rawUser.toLowerCase();
+
+  if (!isOwner) {
+    const lastClaimStr = await store.get(userKey);
+    if (lastClaimStr) {
+      const lastClaim = parseInt(lastClaimStr, 10);
+      const elapsed = now - lastClaim;
+      if (elapsed < COOLDOWN_MS) {
+        return new Response(
+          JSON.stringify({
+            allowed: false,
+            remainingMs: COOLDOWN_MS - elapsed
+          }),
+          { status: 429, headers: { "Content-Type": "application/json" } }
+        );
+      }
+    }
+  }
+
+  let chosen = OP_REWARDS[Math.floor(Math.random() * OP_REWARDS.length)];
+  if (isOwner && body.forceItem) {
+    const forced = OP_REWARDS.find((item) => item.id === body.forceItem);
+    if (forced) chosen = forced;
+  }
+
+  const recipient = (isOwner && body.targetUser && /^[a-zA-Z0-9_]{3,16}$/.test(body.targetUser.trim()))
+    ? body.targetUser.trim()
+    : rawUser;
+
+  const finalCommand = chosen.command.replace("{user}", recipient);
 
   const discordRes = await fetch(WEBHOOK_URL, {
     method: "POST",
@@ -49,16 +144,28 @@ export default async (req) => {
 
   if (!discordRes.ok) {
     return new Response(
-      JSON.stringify({ error: `Discord webhook error (${discordRes.status}). Check your Webhook URL.` }),
+      JSON.stringify({ error: `Discord webhook error (${discordRes.status}).` }),
       { status: 502, headers: { "Content-Type": "application/json" } }
     );
   }
 
+  if (!isOwner) {
+    await store.set(userKey, now.toString());
+  }
+
   return new Response(
     JSON.stringify({
-      ok: true,
-      itemName: item.name,
-      price: item.price
+      allowed: true,
+      unlimited: isOwner,
+      recipient,
+      remainingMs: isOwner ? 0 : COOLDOWN_MS,
+      wonItem: {
+        id: chosen.id,
+        name: chosen.name,
+        icon: chosen.icon,
+        rarity: chosen.rarity,
+        color: chosen.color
+      }
     }),
     { status: 200, headers: { "Content-Type": "application/json" } }
   );
